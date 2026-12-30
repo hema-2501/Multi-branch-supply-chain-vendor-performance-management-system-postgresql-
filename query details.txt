@@ -1,0 +1,558 @@
+select * from suppliers;
+select * from categories;
+select * from  products;
+select * from warehouses;
+select * from inventory;
+select * from purchase_orders;
+select * from order_items;
+select * from payments;
+select * from vendor_reviews;
+select * from shipments;
+
+--1. Calculate the total purchase amount for each supplier and 
+--display the supplier name, total orders, and purchase amount of suppliers 
+---whose total purchase amount is greater than the average purchase amount.
+select s.supplier_name,count(distinct p.id),sum(o.total_amount) 
+from suppliers s inner join purchase_orders p on p.supplier_id=s.id inner join 
+order_items o on o.order_id=p.id group by s.supplier_name having  
+(sum(total_amount) >(select avg(sum_amt) 
+from(select sum(total_amount) as sum_amt from order_items group by order_id ) as data)
+);
+
+--2.Calculate the total stock quantity in each warehouse and 
+--display the warehouses and their locations whose stock quantity is greater than the average warehouse stock.
+select w.warehouse_name,w.location from warehouses w 
+inner join inventory i on i.warehouse_id=w.id group by w.warehouse_name,w.location having sum(i.stock_quantity)>
+(select avg(stock_quan) from(select sum(stock_quantity)as stock_quan from inventory group by warehouse_id) as data)
+
+-- select sum(stock_quantity)as stock_quan from inventory group by warehouse_id
+
+-- select avg(stock_quan) from(select sum(stock_quantity)as stock_quan from inventory group by warehouse_id) as data;
+
+--3. Display the supplier name, total orders, average rating, 
+-- and total purchase amount of the supplier 
+-- who has the highest average review rating.
+
+
+
+
+ -- select max(avg_rat) from( select avg(rating) as avg_rat from vendor_reviews group by supplier_id) as data;
+
+
+ -- select avg(rating) as avg_rat from vendor_reviews group by supplier_id;
+
+ select s.supplier_name,data1.total_orders,data2.avg_rating,data1.total_amount
+from suppliers s
+inner join (
+    select p.supplier_id, count(DISTINCT p.id) as total_orders,
+           sum(o.total_amount) as total_amount
+    from purchase_orders p
+    inner join order_items o on o.order_id = p.id
+    group by p.supplier_id
+) as data1 on s.id = data1.supplier_id
+
+inner join (
+    select supplier_id, avg(rating) as avg_rating
+    from vendor_reviews
+    group by supplier_id
+) as data2 on s.id = data2.supplier_id
+
+where data2.avg_rating = (
+    select max(avg_rat)
+    from (
+        select avg(rating) as avg_rat
+        from vendor_reviews
+        group by supplier_id
+    ) as data
+);
+
+
+
+-- 4.Among suppliers who have more than 5 purchase orders, 
+-- display the suppliers whose total payment amount is greater than the average payment amount.
+
+select s.supplier_name from suppliers s inner join purchase_orders p on s.id=p.supplier_id
+inner join payments a on p.id=a.order_id
+group by s.id,s.supplier_name having count(distinct p.id)>5 and 
+sum(a.payment_amount)>(select avg(sum_pay) from(select sum(payment_amount) as sum_pay from payments group by order_id)as data)
+
+-- select supplier_id from purchase_orders group by supplier_id having count(supplier_id)>5 
+
+-- select sum(payment_amount) as sum_pay from payments group by order_id;
+
+-- select avg(sum_pay) from(select sum(payment_amount) as sum_pay from payments group by order_id)as data
+
+
+--5.Calculate the number of products in each category and 
+-- display the categories that have more products than the average product count.
+
+select c.category_name from categories c 
+inner join products p on c.id=p.category_id 
+group by c.category_name,c.id having count( distinct p.id) >
+(select avg(countid) from(select count(id) as countid from products group by category_id)as data)
+
+
+-- select count(id) as countid from products group by category_id
+-- select avg(countid) from(select count(id) as countid from products group by category_id)as data
+
+
+--6.Calculate the number of delivered orders for each supplier and 
+-- display suppliers whose delivered orders are more than 50% of their total orders.
+
+select s.supplier_name from suppliers s inner join purchase_orders p on s.id=p.supplier_id 
+inner join shipments h on h.order_id=p.id group by s.id,p.supplier_id
+having count(*)filter(where h.shipment_status='Delivered')>count(p.id)*50/100
+
+-- 7. Identify products whose stock quantity is below the average stock quantity and 
+-- display their product names, warehouse names, and category names.
+select * from categories;
+select * from  products;
+select * from warehouses;
+select * from inventory;
+select p.product_name,w.warehouse_name,c.category_name from products p 
+inner join categories c on c.id=p.category_id inner join inventory i on i.product_id=p.id
+inner join warehouses w on w.id=i.warehouse_id where (stock_quantity <(select avg(stock_quantity) from inventory i)) 
+
+-- Calculate the total purchase amount for each supplier and 
+-- display the warehouse details associated with the supplier who has the highest purchase amount.
+
+select * from suppliers;
+select * from warehouses;
+select * from purchase_orders;
+select * from order_items;
+
+select distinct w.id,w.warehouse_name,w.location,w.capacity from warehouses w 
+inner join  purchase_orders p on w.id=p.warehouse_id 
+inner join suppliers s on s.id=p.supplier_id 
+inner join order_items o on p.id= o.order_id  
+WHERE p.supplier_id = (
+    select p.supplier_id
+    from purchase_orders p
+    inner join order_items o on p.id = o.order_id
+    group by p.supplier_id
+    order by sum(o.total_amount) desc
+    limit 1
+)
+
+
+-- 9.Display suppliers whose average review rating is 
+-- below the overall average rating, along with their total reviews and total purchase orders.
+
+select * from vendor_reviews;
+select * from suppliers;
+select * from purchase_orders;
+
+select s.supplier_name,count(distinct v.id) as total_reviews,count(distinct p.id) as total_purchase_orders from 
+suppliers s inner join purchase_orders p  on s.id=p.supplier_id
+inner join vendor_reviews v on p.id=v.order_id group by s.supplier_name,s.id 
+having avg(rating)<( select avg(rating) from vendor_reviews);
+
+-- select avg(rating) from vendor_reviews
+
+-- 10.Among suppliers who have Pending or Partial payments, 
+-- display suppliers whose total payment amount is greater than ₹25,000.
+
+select * from suppliers;
+select * from payments;
+select * from purchase_orders;
+
+select s.id,s.supplier_name,s.contact_person,s.email,s.phone,s.city,s.supplier_status
+from suppliers s inner join purchase_orders p on s.id=p.supplier_id 
+inner join payments a on p.id=a.order_id where (a.payment_status='Pending' or a.payment_status='Partial')
+group by p.supplier_id,s.id 
+having sum(a.payment_amount)>25000
+
+
+-- 11.Calculate the total stock quantity in each warehouse and 
+-- display the product details of warehouses whose total stock is greater than the average warehouse stock.
+select * from inventory;
+ select * from  products;
+select * from warehouses;
+
+-- select p.id,p.product_name,p.category_id from products p
+-- inner join inventory i on p.id=i.product_id 
+-- inner join warehouses w on w.id=i.warehouse_id group by i.warehouse_id,w.id,p.id
+-- having sum(i.stock_quantity) > (select avg(sum_stock) from(select sum(stock_quantity)as sum_stock from inventory) as data)
+
+-- select sum(stock_quantity)as sum_stock from inventory group by warehouse_id 
+
+-- select avg(sum_stock) from(select sum(stock_quantity)as sum_stock from inventory) as data
+
+select p.id,p.product_name,p.category_id from products p
+inner join inventory i on p.id=i.product_id 
+inner join warehouses w on w.id=i.warehouse_id
+where (select sum(i2.stock_quantity) from inventory i2 where i2.warehouse_id = i.warehouse_id) > (
+ select avg(sum_stock) from 
+ (select sum(stock_quantity) as sum_stock from inventory group by warehouse_id) as data);
+
+
+ -- 12.Calculate the average order amount for each supplier and 
+ -- display suppliers whose average order amount is greater than the overall average order amount.
+select * from order_items;
+select * from purchase_orders;
+select * from suppliers;
+
+select s.id,s.supplier_name,s.contact_person,s.email,s.phone,s.city,s.supplier_status
+from suppliers s inner join purchase_orders p on s.id=p.supplier_id 
+inner join order_items o on p.id=o.order_id group by s.id,s.supplier_name
+having avg(o.total_amount)>(select avg(total_amount) from order_items)
+ 
+
+-- 13.Among suppliers who have more than 1 reviews, 
+-- display suppliers whose average review rating is greater than 4.
+select * from vendor_reviews;
+select * from suppliers;
+
+
+select s.id,s.supplier_name,s.contact_person,s.email,s.phone,s.city,s.supplier_status
+from suppliers s inner join vendor_reviews v on s.id=v.supplier_id 
+group by s.id,s.supplier_name having count(v.rating) >1 and avg(v.rating)>4;
+
+
+-- 14.Calculate the number of shipments for each transport mode and 
+-- display transport modes whose shipment count is greater than the average shipment count.
+select * from shipments;
+
+select transport_mode from shipments group by transport_mode having(count(*)>(select avg(ship_count) 
+from (select count(*)as ship_count from shipments group  by transport_mode)as data))
+
+
+-- where((select count(*)as ship_count from shipments group  by transport_mode)
+-- >(select avg(ship_count) from (select count(*)as ship_count from shipments group  by transport_mode)as data))
+
+-- select count(*)as ship_count from shipments group  by transport_mode
+
+-- select avg(ship_count) from (select count(*)as ship_count from shipments group  by transport_mode)as data
+
+--15.Identify the supplier with the highest total purchase amount and 
+-- display their order details and payment status.
+select * from suppliers;
+select * from order_items;
+select * from payments;
+select * from purchase_orders;
+
+select distinct(o.order_id),p.payment_status from suppliers s 
+inner join purchase_orders pu on s.id=pu.supplier_id
+inner join payments p on pu.id=p.order_id 
+inner join order_items o on pu.id=o.order_id where s.id in
+(select pu.supplier_id from(select pu.supplier_id,sum(o.total_amount) as amt_sum from suppliers s 
+inner join  purchase_orders pu on s.id=pu.supplier_id 
+inner join order_items o on pu.id=o.order_id group by pu.supplier_id )as data
+where amt_sum=(select max(amt_sum) from (select pu.supplier_id,sum(o.total_amount) as amt_sum from suppliers s 
+inner join  purchase_orders pu on s.id=pu.supplier_id 
+inner join order_items o on pu.id=o.order_id group by pu.supplier_id)as data1))
+
+
+
+-- (select max(amt_sum) from (select sum(o.total_amount) as amt_sum from suppliers s 
+-- inner join  purchase_orders pu on s.id=pu.supplier_id 
+-- inner join order_items o on pu.id=o.order_id  
+-- group by s.id)as data)
+ 
+-- select pu.supplier_id,sum(o.total_amount) as amt_sum from suppliers s 
+-- inner join  purchase_orders pu on s.id=pu.supplier_id 
+-- inner join order_items o on pu.id=o.order_id group by pu.supplier_id 
+
+-- select max(amt_sum) from (select sum(o.total_amount) as amt_sum from suppliers s 
+-- inner join  purchase_orders pu on s.id=pu.supplier_id 
+-- inner join order_items o on pu.id=o.order_id  
+-- group by s.id)as data
+
+
+--16.Calculate the number of products below their reorder level in each warehouse and 
+-- display warehouses that have more low-stock products than the average.
+select * from warehouses;
+select * from inventory;
+
+select w.id, w.warehouse_name, w.location, w.capacity
+from warehouses w
+inner join inventory i on w.id = i.warehouse_id
+where i.stock_quantity < i.reorder_level
+group by  w.id, w.warehouse_name, w.location, w.capacity
+having count(i.product_id) > (
+    select avg(low_count)
+    from (
+        select count(product_id) as low_count
+        from inventory
+        where stock_quantity < reorder_level
+        group by warehouse_id
+    ) as data
+);
+
+-- 17. Identify orders whose delivery duration is 
+-- greater than the average delivery duration and 
+-- display their supplier details.
+select * from suppliers;
+select * from shipments;
+select * from purchase_orders;
+
+select s.id,s.supplier_name,s.contact_person,s.email,s.phone,s.city,s.supplier_status
+from suppliers s 
+inner join purchase_orders p on s.id=p.supplier_id
+inner join shipments sh on p.id=sh.order_id 
+where sh.order_id in(select order_id from shipments where delivery_date- shipment_date > 
+(select avg(deliver_durate)as avg_dur from(select delivery_date- shipment_date as deliver_durate from shipments)as data))
+
+-- select order_id,shipment_date-delivery_date as deliver_durate from shipments
+
+-- select avg(deliver_durate) from(select shipment_date-delivery_date as deliver_durate from shipments)as data
+
+-- 18.Calculate the total paid amount for each supplier and 
+-- display suppliers whose total paid amount is 
+-- greater than the average supplier payment amount.
+select * from suppliers;
+select * from payments;
+select * from purchase_orders;
+
+select s.id,s.supplier_name,s.contact_person,s.email,s.phone,s.city,s.supplier_status
+from suppliers s 
+inner join purchase_orders pu on s.id=pu.supplier_id
+inner join payments p on pu.id=p.order_id where payment_status='paid'
+group by s.id,s.supplier_name,s.contact_person,s.email,s.phone,s.city,s.supplier_status having
+(sum(p.payment_amount)>(select avg(pay_amt) from(select sum(p.payment_amount)as pay_amt,s.supplier_name from payments p 
+inner join purchase_orders pu on pu.id=p.order_id
+inner join suppliers s on s.id=pu.supplier_id where payment_status='paid' group by s.id,s.supplier_name)as data))
+
+-- select sum(p.payment_amount)as pay_amt,s.supplier_name from payments p 
+-- inner join purchase_orders pu on pu.id=p.order_id
+-- inner join suppliers s on s.id=pu.supplier_id  group by s.id,s.supplier_name
+
+-- select avg(pay_amt) from(select sum(p.payment_amount)as pay_amt,s.supplier_name from payments p 
+-- inner join purchase_orders pu on pu.id=p.order_id
+-- inner join suppliers s on s.id=pu.supplier_id  group by s.id,s.supplier_name)as data
+
+-- 19.Calculate the total stock quantity for each category and 
+-- display categories whose stock quantity is greater than the average category stock.
+select * from categories;
+select * from  products;
+select * from inventory;
+
+select c.id,c.category_name,c.description from categories c
+inner join products p on c.id=p.category_id
+inner join inventory i on p.id=i.product_id group by c.id,c.category_name,c.description
+having(sum(i.stock_quantity)>(select avg(stock_sum) from(select sum(i.stock_quantity)as stock_sum,c.id,c.category_name
+from inventory i 
+inner join products p on p.id=i.product_id
+inner join categories c on c.id=p.category_id group by c.id,c.category_name)as data1))
+
+-- select sum(i.stock_quantity)as stock_sum,c.id,c.category_name
+-- from inventory i 
+-- inner join products p on p.id=i.product_id
+-- inner join categories c on c.id=p.category_id group by c.id,c.category_name
+
+-- select avg(stock_sum) from(select sum(i.stock_quantity)as stock_sum,c.id,c.category_name
+-- from inventory i 
+-- inner join products p on p.id=i.product_id
+-- inner join categories c on c.id=p.category_id group by c.id,c.category_name)as data1
+
+-- 20.Identify suppliers who have more cancelled orders than the average cancelled orders, 
+-- considering only suppliers who have more than 3 total orders.
+
+select * from purchase_orders;
+select * from suppliers;
+
+select s.id,s.supplier_name from suppliers s 
+inner join purchase_orders p on s.id=p.supplier_id
+group by s.id,s.supplier_name having (count(p.id)>3 and
+(select count(p2.order_status) from purchase_orders p2 where p2.order_status='Cancelled' and
+ s.id=p2.supplier_id)>
+( select avg(order_sta) from(select count(p.order_status)as order_sta from purchase_orders p
+inner join suppliers s on s.id=p.supplier_id
+where p.order_status='Cancelled' group by p.supplier_id)as data
+
+))
+--  select avg(order_sta) from(select count(p.order_status)as order_sta from purchase_orders p
+-- inner join suppliers s on s.id=p.supplier_id
+-- where p.order_status='Cancelled' group by p.supplier_id)as data
+-- select count(p.id)as pr_id from purchase_orders p
+-- inner join suppliers s on s.id=p.supplier_id group by p.supplier_id having count(p.id)>3
+
+
+-- 21.Identify orders whose order amount is greater than the average 
+-- purchase amount and have delayed shipments. 
+-- Display their supplier details.
+select * from suppliers;
+select * from purchase_orders;
+select * from order_items;
+select * from payments;
+select * from shipments;
+
+select s.id,s.supplier_name,s.contact_person,s.email,s.phone,s.city,s.supplier_status
+from suppliers s inner join purchase_orders p on s.id=p.supplier_id
+inner join order_items o on p.id=o.order_id 
+inner join shipments sh on p.id=sh.order_id group by o.order_id, s.id, s.supplier_name,
+s.contact_person, s.email, s.phone, s.city,
+s.supplier_status, sh.shipment_status
+having(sum(o.total_amount)>
+(select avg(to_amt)from (select sum(total_amount)as to_amt from order_items group by order_id )as data) 
+and shipment_status='Delayed')
+
+--22.Calculate the total reviews and average rating for each supplier. 
+-- Among suppliers with more reviews than the average review count, 
+-- display those whose average rating is greater than 3.
+select * from vendor_reviews;
+select * from suppliers;
+
+select s.id,s.supplier_name,s.contact_person,s.email,s.phone,s.city,s.supplier_status
+from suppliers s inner join vendor_reviews v on s.id=v.supplier_id
+group by s.id,s.supplier_name,s.contact_person,s.email,s.phone,s.city,s.supplier_status,v.supplier_id
+having(count(v.id)>
+(select avg(cnt_rat) from (select count(rating)as cnt_rat from vendor_reviews group by supplier_id)as data) 
+and avg(v.rating)>3)
+
+-- select count(rating)as cnt_rat from vendor_reviews group by supplier_id
+
+-- select avg(cnt_rat) from (select count(rating)as cnt_rat from vendor_reviews group by supplier_id)as data
+
+-- 23.Calculate the total purchase orders and total number of products for each warehouse. 
+-- Display warehouses that have more purchase orders than the average warehouse order count.
+select * from warehouses;
+select * from purchase_orders;
+select * from order_items;
+
+select w.id, w.warehouse_name, w.location, w.capacity,
+count(distinct p.id) as total_orders,count(distinct o.product_id) as total_products
+from warehouses w
+inner join purchase_orders p on w.id = p.warehouse_id
+inner join order_items o on p.id = o.order_id
+group by w.id, w.warehouse_name, w.location, w.capacity
+having count(distinct p.id) > (
+select avg(order_count)from (select count(p2.id) as order_count from purchase_orders p2 group by p2.warehouse_id) as data
+);
+
+-- 24.Identify the payment method with the highest total payment amount and 
+-- display the suppliers and their order details associated with that payment method.
+select * from order_items;
+select * from payments;
+select * from suppliers;
+select * from purchase_orders;
+
+select s.id, s.supplier_name, s.contact_person, s.email,s.phone, s.city, s.supplier_status,
+p.id as order_id, p.order_date, p.expected_date, p.order_status,
+pa.payment_method, pa.payment_amount
+from suppliers s
+inner join purchase_orders p on s.id = p.supplier_id
+inner join payments pa on p.id = pa.order_id
+where pa.payment_method in (select payment_method
+from payments group by payment_method
+having sum(payment_amount) = (select max(total_amount)from (select sum(payment_amount) as total_amount
+from payments group by payment_method) as data));
+
+-- 25.Display suppliers whose average review rating is greater than the overall average rating, 
+-- along with their total purchase amount and total delivered orders.
+select * from vendor_reviews;
+select * from suppliers;
+select * from purchase_orders;
+select * from order_items;
+select * from shipments;
+
+select s.id,s.supplier_name,s.contact_person,s.email,s.phone,s.city,s.supplier_status,
+avg(v.rating) as avg_rating,sum(o.total_amount)as total_purchase_amt,count(p.id)filter (where sh.shipment_status='Delivered')as total_deliver_order
+from suppliers s inner join purchase_orders p on s.id=p.supplier_id
+inner join vendor_reviews v on s.id=v.supplier_id
+inner join order_items o on p.id=o.order_id
+inner join shipments sh on p.id=sh.order_id
+group by s.id,s.supplier_name,s.contact_person,s.email,s.phone,s.city,s.supplier_status
+having(avg(v.rating)>(select avg(rating) from vendor_reviews))
+
+--26. Identify purchase orders that do not have any shipments and 
+-- display their supplier name, warehouse name, and order amount.
+select * from suppliers;
+select * from purchase_orders;
+select * from order_items;
+select * from shipments;
+select * from warehouses;
+
+select s.supplier_name,w.warehouse_name,sum(o.total_amount) from suppliers s 
+inner join purchase_orders p on s.id=p.supplier_id
+inner join warehouses w on w.id=p.warehouse_id
+inner join order_items o on p.id=o.order_id
+left join shipments sh on p.id=sh.order_id 
+where sh.order_id is null
+group by s.supplier_name,w.warehouse_name,p.id 
+
+
+
+-- 27.Calculate the total stock value for each warehouse and 
+-- display warehouses whose stock value is greater than the average warehouse stock value.
+select * from warehouses;
+select * from inventory;
+select * from products;
+select * from order_items;
+select w.id, w.warehouse_name,sum(i.stock_quantity * oi.unit_price) as total_stock_value
+from warehouses w
+inner join inventory i on w.id = i.warehouse_id
+inner join order_items oi on i.product_id = oi.product_id
+group by w.id, w.warehouse_name
+HAVING sum(i.stock_quantity * oi.unit_price) > (select avg(stock_value)
+from (select sum(i.stock_quantity * oi.unit_price) as stock_value from inventory i
+inner join order_items oi on i.product_id = oi.product_id group by i.warehouse_id) as data)
+
+--28.Calculate the total order quantity for each supplier and 
+-- display suppliers whose total order quantity is greater than the average supplier order quantity.
+select * from order_items;
+select * from suppliers;
+select * from purchase_orders;
+
+select s.id,s.supplier_name,s.contact_person,s.email,s.phone,s.city,s.supplier_status
+from suppliers s inner join purchase_orders p on s.id=p.supplier_id
+inner join order_items o on p.id=o.order_id group by s.id,s.supplier_name,s.contact_person,s.email,
+s.phone,s.city,s.supplier_status having(sum(o.quantity)>
+(select avg(sum_quan) from (select sum(quantity) as sum_quan from suppliers s
+inner join purchase_orders p on s.id=p.supplier_id
+inner join order_items o on p.id=o.order_id group by s.id )as data))
+
+-- select sum(quantity) as sum_quan from order_items group by order_id 
+-- select avg(sum_quan) from (select sum(quantity) as sum_quan from order_items group by order_id )as data
+
+--29.29. Identify the supplier with the highest average review rating and 
+-- display their products, purchase orders, shipment details, and payment details
+select * from suppliers;
+select * from vendor_reviews;
+select * from purchase_orders
+select * from order_items
+select * from products
+select * from shipments
+select * from payments
+
+select s.id, s.supplier_name, s.contact_person, s.email,
+pr.product_name,p.id as order_id, p.order_date, p.expected_date, p.order_status,
+sh.shipment_date, sh.delivery_date, sh.shipment_status, sh.transport_mode,
+pa.payment_amount, pa.payment_status, pa.payment_method,
+avg(v.rating) as avg_rating
+from suppliers s
+inner join vendor_reviews v on s.id = v.supplier_id
+inner join purchase_orders p on s.id = p.supplier_id
+inner join order_items o on p.id = o.order_id
+inner join products pr on o.product_id = pr.id
+inner join shipments sh on p.id = sh.order_id
+left join payments pa on p.id = pa.order_id
+group by s.id, s.supplier_name, s.contact_person, s.email,
+pr.product_name, p.id, p.order_date, p.expected_date, p.order_status,
+sh.shipment_date, sh.delivery_date, sh.shipment_status, sh.transport_mode,
+pa.payment_amount, pa.payment_status, pa.payment_method
+having  avg(v.rating) = (select MAX(avg_rating)from (select  avg(rating) as avg_rating
+from vendor_reviews group by supplier_id) as data);
+
+--30.Analyze each supplier's performance based on total orders, delivered orders, 
+-- average review rating, total purchase amount, and payment status. 
+-- Display suppliers with good overall performance.
+select * from suppliers;
+select * from vendor_reviews;
+select * from purchase_orders
+select * from order_items
+select * from shipments
+select * from payments
+select s.id, s.supplier_name,count(distinct p.id)as total_orders,count(distinct p.id) filter(
+where sh.shipment_status = 'Delivered') as delivered_orders,
+avg(v.rating) as avg_rating,sum(o.total_amount) as total_purchase_amount,
+STRING_AGG(distinct pa.payment_status, ', ') as payment_status
+from suppliers s
+inner join purchase_orders p on s.id = p.supplier_id
+inner join order_items o on p.id = o.order_id
+left join shipments sh on p.id = sh.order_id
+left join vendor_reviews v on s.id = v.supplier_id
+left join payments pa on p.id = pa.order_id
+group by s.id, s.supplier_name
+having count(distinct p.id) > 3 and count(distinct p.id) filter (where sh.shipment_status = 'Delivered') > 0
+and avg(v.rating) > 3;
